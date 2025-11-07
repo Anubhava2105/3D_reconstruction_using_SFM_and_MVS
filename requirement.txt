@@ -1,0 +1,10 @@
+# Core numerical and vision libraries
+numpy
+opencv-contrib-python
+
+# Configuration/serialization helpers
+PyYAML
+
+# Optional SfM and reconstruction extras
+pycolmap
+open3d
