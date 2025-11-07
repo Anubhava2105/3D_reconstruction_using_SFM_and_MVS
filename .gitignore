@@ -4,3 +4,4 @@ archive/
 docs/
 *.log
 *.tmp
+outputs/

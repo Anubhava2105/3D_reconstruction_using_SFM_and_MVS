@@ -197,7 +197,16 @@ def run_sparse_cli(dep: Dependencies, image_dir: Path, work_dir: Path, matcher: 
 # -----------------------------------------------------------------------------
 
 
-def run_dense(dep: Dependencies, image_dir: Path, work_dir: Path, sparse_dir: Path, model_subdir: str = "latest", retries: int = 1) -> None:
+def run_dense(
+    dep: Dependencies,
+    image_dir: Path,
+    work_dir: Path,
+    sparse_dir: Path,
+    model_subdir: str = "latest",
+    retries: int = 1,
+    max_image_size: Optional[int] = None,
+    pm_iterations: Optional[int] = None,
+) -> None:
     if not dep.have_colmap_cli:
         raise RuntimeError("Dense reconstruction requires COLMAP CLI (patch_match_stereo & stereo_fusion).")
 
@@ -221,6 +230,9 @@ def run_dense(dep: Dependencies, image_dir: Path, work_dir: Path, sparse_dir: Pa
         "--output_type",
         "COLMAP",
     ]
+    # Optionally downscale images to speed up dense matching
+    if max_image_size and int(max_image_size) > 0:
+        undistort_cmd += ["--max_image_size", str(int(max_image_size))]
     run_command(undistort_cmd, retries=retries)
 
     patchmatch_cmd = [
@@ -233,6 +245,9 @@ def run_dense(dep: Dependencies, image_dir: Path, work_dir: Path, sparse_dir: Pa
         "--PatchMatchStereo.geom_consistency",
         "true",
     ]
+    # Optionally set a smaller number of PatchMatch iterations for speed
+    if pm_iterations and int(pm_iterations) > 0:
+        patchmatch_cmd += ["--PatchMatchStereo.num_iterations", str(int(pm_iterations))]
     run_command(patchmatch_cmd, retries=retries)
 
     fusion_cmd = [
@@ -267,6 +282,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--dense", action="store_true", help="Enable dense reconstruction")
     parser.add_argument("--colmap-path", type=str, default=None, help="Explicit path to colmap executable (optional)")
     parser.add_argument("--retries", type=int, default=1, help="Number of retries for external commands")
+    parser.add_argument("--max-image-size", type=int, default=0, help="Max image size (px) to supply to COLMAP undistorter for dense stage; 0 disables")
+    parser.add_argument("--pm-iterations", type=int, default=0, help="Number of PatchMatch iterations for dense stage; 0 uses COLMAP default")
     return parser.parse_args(argv)
 
 
@@ -318,7 +335,16 @@ def main(argv: Optional[list[str]] = None) -> None:
     # Dense reconstruction if requested
     if args.dense:
         print("[INFO] Starting dense reconstruction ...")
-        run_dense(dep, image_dir, work_dir, sparse_dir, model_subdir="latest", retries=args.retries)
+        run_dense(
+            dep,
+            image_dir,
+            work_dir,
+            sparse_dir,
+            model_subdir="latest",
+            retries=args.retries,
+            max_image_size=(args.max_image_size if args.max_image_size > 0 else None),
+            pm_iterations=(args.pm_iterations if args.pm_iterations > 0 else None),
+        )
         print(f"[INFO] Dense reconstruction finished. Outputs in {work_dir / 'dense'}")
 
     print(textwrap.dedent(
